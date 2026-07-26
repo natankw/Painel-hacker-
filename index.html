@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>root@toolkit :: painel de segurança</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=VT323&display=swap');
+
+  :root{
+    --bg:#050807;
+    --bg-panel:#0a1210;
+    --phosphor:#39ff88;
+    --phosphor-dim:#1c8a52;
+    --phosphor-faint:#0f4a30;
+    --amber:#ffb020;
+    --danger:#ff4d4d;
+    --line:#123526;
+    --text:#c9ffe1;
+  }
+
+  *{box-sizing:border-box;}
+  html,body{
+    margin:0;
+    background:var(--bg);
+    color:var(--text);
+    font-family:'Share Tech Mono', monospace;
+    min-height:100vh;
+    overflow-x:hidden;
+  }
+
+  /* scanlines + vignette, sutil */
+  body::before{
+    content:"";
+    position:fixed; inset:0;
+    background:repeating-linear-gradient(
+      to bottom,
+      rgba(0,0,0,0) 0px,
+      rgba(0,0,0,0) 2px,
+      rgba(0,0,0,0.18) 3px
+    );
+    pointer-events:none;
+    z-index:50;
+    mix-blend-mode:overlay;
+  }
+  body::after{
+    content:"";
+    position:fixed; inset:0;
+    background:radial-gradient(ellipse at center, rgba(0,0,0,0) 55%, rgba(0,0,0,0.55) 100%);
+    pointer-events:none;
+    z-index:49;
+  }
+
+  .crt-flicker{
+    animation:flicker 6s infinite;
+  }
+  @keyframes flicker{
+    0%,97%,100%{opacity:1;}
+    98%{opacity:0.92;}
+    99%{opacity:0.97;}
+  }
+
+  a{color:var(--phosphor);}
+
+  /* ===== BOOT SEQUENCE ===== */
+  #boot{
+    position:fixed; inset:0;
+    background:var(--bg);
+    z-index:100;
+    padding:6vh 6vw;
+    font-family:'VT323', monospace;
+    font-size:1.15rem;
+    line-height:1.5;
+    color:var(--phosphor);
+    white-space:pre-wrap;
+  }
+  #boot .cursor{
+    display:inline-block;
+    width:.6em; height:1em;
+    background:var(--phosphor);
+    animation:blink 1s steps(1) infinite;
+    vertical-align:middle;
+  }
+  @keyframes blink{50%{opacity:0;}}
+
+  /* ===== SHELL ===== */
+  #shell{
+    display:none;
+    max-width:1100px;
+    margin:0 auto;
+    padding:28px 20px 80px;
+    position:relative;
+    z-index:1;
+  }
+
+  header.topbar{
+    display:flex;
+    justify-content:space-between;
+    align-items:baseline;
+    border-bottom:1px solid var(--line);
+    padding-bottom:14px;
+    margin-bottom:22px;
+    flex-wrap:wrap;
+    gap:8px;
+  }
+  header.topbar .logo{
+    font-family:'VT323', monospace;
+    font-size:1.9rem;
+    color:var(--phosphor);
+    letter-spacing:1px;
+    text-shadow:0 0 8px var(--phosphor-dim);
+  }
+  header.topbar .logo span{color:var(--amber);}
+  header.topbar .clock{
+    font-size:.85rem;
+    color:var(--phosphor-dim);
+  }
+
+  nav.tabs{
+    display:flex;
+    gap:2px;
+    margin-bottom:18px;
+    border:1px solid var(--line);
+    background:var(--bg-panel);
+    flex-wrap:wrap;
+  }
+  nav.tabs button{
+    flex:1 1 auto;
+    background:transparent;
+    border:none;
+    color:var(--phosphor-dim);
+    font-family:'Share Tech Mono', monospace;
+    font-size:.82rem;
+    padding:12px 10px;
+    cursor:pointer;
+    border-right:1px solid var(--line);
+    text-align:left;
+    transition:background .15s, color .15s;
+  }
+  nav.tabs button:last-child{border-right:none;}
+  nav.tabs button .num{color:var(--phosphor-faint); margin-right:6px;}
+  nav.tabs button:hover{background:rgba(57,255,136,0.06); color:var(--text);}
+  nav.tabs button.active{
+    background:rgba(57,255,136,0.1);
+    color:var(--phosphor);
+    box-shadow:inset 0 -2px 0 var(--phosphor);
+  }
+
+  .panel{
+    display:none;
+    border:1px solid var(--line);
+    background:var(--bg-panel);
+    padding:22px;
+    animation:fadein .18s ease-out;
+  }
+  .panel.active{display:block;}
+  @keyframes fadein{from{opacity:0; transform:translateY(3px);} to{opacity:1; transform:none;}}
+
+  .panel h2{
+    margin:0 0 4px;
+    font-family:'VT323', monospace;
+    font-size:1.4rem;
+    color:var(--phosphor);
+  }
+  .panel .desc{
+    color:var(--phosphor-dim);
+    font-size:.82rem;
+    margin-bottom:18px;
+    line-height:1.5;
+  }
+
+  label{
+    display:block;
+    font-size:.78rem;
+    color:var(--phosphor-dim);
+    margin-bottom:6px;
+    margin-top:16px;
+  }
+  label:first-of-type{margin-top:0;}
+
+  input[type=text], input[type=password], textarea, select{
+    width:100%;
+    background:#03100a;
+    border:1px solid var(--line);
+    color:var(--text);
+    font-family:'Share Tech Mono', monospace;
+    padding:10px 12px;
+    font-size:.9rem;
+    outline:none;
+  }
+  input:focus, textarea:focus, select:focus{
+    border-color:var(--phosphor-dim);
+    box-shadow:0 0 0 1px var(--phosphor-faint);
+  }
+  textarea{resize:vertical; min-height:70px;}
+
+  .row{display:flex; gap:12px; flex-wrap:wrap;}
+  .row > *{flex:1; min-width:160px;}
+
+  button.run{
+    margin-top:18px;
+    background:var(--phosphor-faint);
+    border:1px solid var(--phosphor-dim);
+    color:var(--phosphor);
+    font-family:'Share Tech Mono', monospace;
+    font-size:.85rem;
+    padding:10px 18px;
+    cursor:pointer;
+    letter-spacing:.5px;
+  }
+  button.run:hover{background:var(--phosphor-dim); color:#03100a;}
+  button.run:active{transform:translateY(1px);}
+  button.run:disabled{opacity:.5; cursor:wait;}
+
+  button.ghost{
+    background:transparent;
+    border:1px solid var(--line);
+    color:var(--phosphor-dim);
+    font-family:'Share Tech Mono', monospace;
+    font-size:.75rem;
+    padding:8px 12px;
+    cursor:pointer;
+  }
+  button.ghost:hover{border-color:var(--phosphor-dim); color:var(--text);}
+
+  .output{
+    margin-top:18px;
+    background:#03100a;
+    border:1px solid var(--line);
+    border-left:3px solid var(--phosphor-dim);
+    padding:14px 16px;
+    font-size:.83rem;
+    line-height:1.6;
+    white-space:pre-wrap;
+    word-break:break-all;
+    min-height:20px;
+  }
+  .output .k{color:var(--phosphor-dim);}
+  .output .v{color:var(--text);}
+  .output .warn{color:var(--amber);}
+  .output .bad{color:var(--danger);}
+  .output .good{color:var(--phosphor);}
+
+  .meter{
+    margin-top:10px;
+    height:6px;
+    background:var(--line);
+    position:relative;
+    overflow:hidden;
+  }
+  .meter i{
+    display:block; height:100%; width:0%;
+    background:var(--danger);
+    transition:width .25s, background .25s;
+  }
+
+  .grid2{display:grid; grid-template-columns:1fr 1fr; gap:10px;}
+  @media (max-width:640px){.grid2{grid-template-columns:1fr;}}
+
+  .hashline{
+    display:flex; justify-content:space-between; gap:10px;
+    padding:6px 0; border-bottom:1px dashed var(--line);
+    font-size:.82rem; flex-wrap:wrap;
+  }
+  .hashline:last-child{border-bottom:none;}
+  .hashline .algo{color:var(--phosphor-dim); min-width:70px;}
+  .hashline .val{color:var(--text); flex:1; word-break:break-all;}
+
+  footer{
+    margin-top:30px;
+    text-align:center;
+    color:var(--phosphor-faint);
+    font-size:.72rem;
+    line-height:1.6;
+  }
+
+  .disclaimer{
+    border:1px dashed var(--phosphor-faint);
+    color:var(--phosphor-dim);
+    font-size:.75rem;
+    padding:10px 12px;
+    margin-bottom:18px;
+    line-height:1.5;
+  }
+  .disclaimer b{color:var(--amber);}
+
+  .copy-btn{
+    margin-left:8px;
+    font-size:.7rem;
+    color:var(--phosphor-dim);
+    background:none;
+    border:1px solid var(--line);
+    padding:2px 8px;
+    cursor:pointer;
+  }
+  .copy-btn:hover{color:var(--text); border-color:var(--phosphor-dim);}
+
+  ::-webkit-scrollbar{width:8px;}
+  ::-webkit-scrollbar-track{background:var(--bg);}
+  ::-webkit-scrollbar-thumb{background:var(--phosphor-faint);}
+</style>
+</head>
+<body>
+
+<div id="boot" class="crt-flicker"></div>
+
+<div id="shell">
+  <header class="topbar">
+    <div class="logo">root<span>@</span>toolkit<span>:</span>~#</div>
+    <div class="clock" id="clock"></div>
+  </header>
+
+  <nav class="tabs">
+    <button class="tab-btn active" data-tab="pass"><span class="num">01</span>senha / hash</button>
+    <button class="tab-btn" data-tab="enc"><span class="num">02</span>encode / decode</button>
+    <button class="tab-btn" data-tab="net"><span class="num">03</span>info de rede</button>
+    <button class="tab-btn" data-tab="scan"><span class="num">04</span>scanner de portas</button>
+  </nav>
+
+  <!-- ===================== PANEL 1: SENHA / HASH ===================== -->
+  <section class="panel active" id="panel-pass">
+    <h2>gerador de senha &amp; hash</h2>
+    <div class="desc">gera senhas fortes, mede a entropia e calcula hashes (MD5 / SHA-1 / SHA-256 / SHA-512) de qualquer texto. tudo roda no seu navegador — nada é enviado pra servidor nenhum.</div>
+
+    <label>tamanho da senha: <span id="lenLabel">16</span> caracteres</label>
+    <input type="range" id="passLen" min="6" max="64" value="16" style="width:100%; accent-color:#39ff88;">
+
+    <div class="row" style="margin-top:14px;">
+      <label style="display:flex; align-items:center; gap:6px; margin:0;"><input type="checkbox" id="optUpper" checked style="width:auto;"> maiúsculas</label>
+      <label style="display:flex; align-items:center; gap:6px; margin:0;"><input type="checkbox" id="optNum" checked style="width:auto;"> números</label>
+      <label style="display:flex; align-items:center; gap:6px; margin:0;"><input type="checkbox" id="optSym" checked style="width:auto;"> símbolos</label>
+    </div>
+
+    <button class="run" id="genPassBtn">$ gerar senha</button>
+
+    <div class="output" id="passOut" style="display:none;"></div>
+
+    <label style="margin-top:26px;">ou teste a força / hash de uma senha sua</label>
+    <input type="text" id="passInput" placeholder="digite um texto ou senha...">
+    <button class="run" id="hashBtn">$ calcular força + hashes</button>
+
+    <div class="output" id="hashOut" style="display:none;"></div>
+  </section>
+
+  <!-- ===================== PANEL 2: ENCODE/DECODE ===================== -->
+  <section class="panel" id="panel-enc">
+    <h2>encoder / decoder</h2>
+    <div class="desc">converte texto entre Base64, URL encoding, Hexadecimal e Código Morse. útil para inspecionar payloads, tokens e strings ofuscadas.</div>
+
+    <label>formato</label>
+    <select id="encFormat">
+      <option value="base64">Base64</option>
+      <option value="url">URL encode</option>
+      <option value="hex">Hexadecimal</option>
+      <option value="morse">Código Morse</option>
+    </select>
+
+    <label>texto de entrada</label>
+    <textarea id="encInput" placeholder="digite o texto aqui..."></textarea>
+
+    <div class="row" style="margin-top:14px;">
+      <button class="run" id="encBtn" style="margin-top:0;">$ codificar →</button>
+      <button class="run" id="decBtn" style="margin-top:0; background:transparent; color:var(--phosphor-dim); border-color:var(--line);">$ decodificar ←</button>
+    </div>
+
+    <div class="output" id="encOut" style="display:none;"></div>
+  </section>
+
+  <!-- ===================== PANEL 3: INFO DE REDE ===================== -->
+  <section class="panel" id="panel-net">
+    <h2>info de rede</h2>
+    <div class="desc">consulta seu IP público, resolve DNS e busca dados de WHOIS de um domínio, usando APIs públicas. reconhecimento passivo — não faz nenhuma conexão direta com o alvo.</div>
+
+    <button class="run" id="myIpBtn">$ qual é o meu IP público?</button>
+    <div class="output" id="ipOut" style="display:none;"></div>
+
+    <label style="margin-top:26px;">domínio para consultar (DNS + WHOIS)</label>
+    <input type="text" id="domainInput" placeholder="exemplo.com">
+    <button class="run" id="domainBtn">$ consultar domínio</button>
+
+    <div class="output" id="domainOut" style="display:none;"></div>
+  </section>
+
+  <!-- ===================== PANEL 4: SCANNER ===================== -->
+  <section class="panel" id="panel-scan">
+    <h2>scanner de portas (modo demo)</h2>
+    <div class="disclaimer">
+      <b>leitura obrigatória:</b> navegadores não permitem abrir conexões TCP arbitrárias por segurança — então isto é um <b>simulador didático</b>, não um scanner real. ele mostra como a lógica funciona e quais portas costumam estar associadas a quais serviços. para escanear de verdade, use <b>nmap</b> em um terminal, e só contra hosts que você tem autorização explícita para testar (o seu próprio, ou um ambiente de laboratório como TryHackMe / HackTheBox).
+    </div>
+
+    <label>host ou IP (só para fins de simulação)</label>
+    <input type="text" id="scanHost" placeholder="ex: 192.168.1.1 ou meusite.com">
+
+    <label>faixa de portas</label>
+    <div class="row">
+      <input type="text" id="scanStart" placeholder="início (ex: 1)" value="1">
+      <input type="text" id="scanEnd" placeholder="fim (ex: 1024)" value="1024">
+    </div>
+
+    <button class="run" id="scanBtn">$ simular varredura</button>
+
+    <div class="output" id="scanOut" style="display:none;"></div>
+  </section>
+
+  <footer>
+    ferramentas client-side, uso educacional &amp; ético · não use contra sistemas sem autorização explícita<br>
+    hash/encode/decode rodam 100% localmente · IP/DNS/WHOIS usam APIs públicas de terceiros
+  </footer>
+</div>
+
+<script>
+/* ===================== BOOT SEQUENCE ===================== */
+const bootLines = [
+  "root@toolkit:~$ initializing secure environment...",
+  "[ OK ] loading crypto module",
+  "[ OK ] loading network module",
+  "[ OK ] loading encoder module",
+  "[ OK ] sandbox: client-side only, no data leaves this browser",
+  "root@toolkit:~$ launching panel..."
+];
+
+const bootEl = document.getElementById('boot');
+let bootText = "";
+let li = 0, ci = 0;
+
+function typeBoot(){
+  if(li >= bootLines.length){
+    setTimeout(()=>{
+      document.getElementById('boot').style.display='none';
+      document.getElementById('shell').style.display='block';
+    }, 350);
+    return;
+  }
+  const line = bootLines[li];
+  if(ci <= line.length){
+    bootText = bootLines.slice(0, li).join("\n") + (li>0?"\n":"") + line.slice(0, ci);
+    bootEl.innerHTML = bootText + '<span class="cursor"></span>';
+    ci++;
+    setTimeout(typeBoot, 12 + Math.random()*18);
+  } else {
+    li++; ci=0;
+    setTimeout(typeBoot, 120);
+  }
+}
+typeBoot();
+
+/* ===================== CLOCK ===================== */
+function tickClock(){
+  document.getElementById('clock').textContent = new Date().toLocaleString('pt-BR');
+}
+tickClock(); setInterval(tickClock, 1000);
+
+/* ===================== TABS ===================== */
+document.querySelectorAll('.tab-btn').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+    document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('panel-'+btn.dataset.tab).classList.add('active');
+  });
+});
+
+/* ===================== PANEL 1: SENHA / HASH ===================== */
+const passLen = document.getElementById('passLen');
+const lenLabel = document.getElementById('lenLabel');
+passLen.addEventListener('input', ()=> lenLabel.textContent = passLen.value);
+
+document.getElementById('genPassBtn').addEventListener('click', ()=>{
+  const len = parseInt(passLen.value);
+  const upper = document.getElementById('optUpper').checked;
+  const num = document.getElementById('optNum').checked;
+  const sym = document.getElementById('optSym').checked;
+
+  let chars = "abcdefghijklmnopqrstuvwxyz";
+  if(upper) chars += "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+  if(num) chars += "0123456789";
+  if(sym) chars += "!@#$%^&*()_+-=[]{}<>?/~";
+
+  const arr = new Uint32Array(len);
+  crypto.getRandomValues(arr);
+  let pass = "";
+  for(let i=0;i<len;i++){ pass += chars[arr[i] % chars.length]; }
+
+  const out = document.getElementById('passOut');
+  out.style.display='block';
+  out.innerHTML = `<span class="k">senha gerada &gt;</span> <span class="v good" style="font-size:1.05rem;">${pass}</span> <button class="copy-btn" onclick="navigator.clipboard.writeText('${pass}')">copiar</button>`;
+});
+
+async function sha(algo, msg){
+  const enc = new TextEncoder().encode(msg);
+  const buf = await crypto.subtle.digest(algo, enc);
+  return [...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,'0')).join('');
+}
+
+// MD5 (não suportado nativamente pelo Web Crypto) — implementação compacta
+function md5(str){
+  function rotl(x,c){return (x<<c)|(x>>>(32-c));}
+  function toHex(n){let s="";for(let i=0;i<4;i++){s+=("0"+((n>>(i*8))&255).toString(16)).slice(-2);}return s;}
+  const s=[7,12,17,22,7,12,17,22,7,12,17,22,7,12,17,22,5,9,14,20,5,9,14,20,5,9,14,20,5,9,14,20,4,11,16,23,4,11,16,23,4,11,16,23,4,11,16,23,6,10,15,21,6,10,15,21,6,10,15,21,6,10,15,21];
+  const K=[]; for(let i=0;i<64;i++){K[i]=Math.floor(Math.abs(Math.sin(i+1))*4294967296);}
+  let bytes = new TextEncoder().encode(str);
+  const bitLen = bytes.length*8;
+  let withOne = new Uint8Array(((bytes.length+8)>>6)*64+64);
+  withOne.set(bytes); withOne[bytes.length]=0x80;
+  const dv = new DataView(withOne.buffer);
+  dv.setUint32(withOne.length-8, bitLen, true);
+  let a0=1732584193,b0=-271733879,c0=-1732584194,d0=271733878;
+  for(let chunk=0; chunk<withOne.length; chunk+=64){
+    const M=[]; for(let i=0;i<16;i++){M[i]=dv.getInt32(chunk+i*4, true);}
+    let A=a0,B=b0,C=c0,D=d0;
+    for(let i=0;i<64;i++){
+      let F,g;
+      if(i<16){F=(B&C)|(~B&D); g=i;}
+      else if(i<32){F=(D&B)|(~D&C); g=(5*i+1)%16;}
+      else if(i<48){F=B^C^D; g=(3*i+5)%16;}
+      else {F=C^(B|~D); g=(7*i)%16;}
+      F = F + A + K[i] + M[g];
+      A=D; D=C; C=B;
+      B = B + rotl(F, s[i]);
+    }
+    a0=(a0+A)|0; b0=(b0+B)|0; c0=(c0+C)|0; d0=(d0+D)|0;
+  }
+  function u32(n){return n<0?n+4294967296:n;}
+  return [a0,b0,c0,d0].map(n=>toHex(u32(n))).join('');
+}
+
+document.getElementById('hashBtn').addEventListener('click', async ()=>{
+  const val = document.getElementById('passInput').value;
+  const out = document.getElementById('hashOut');
+  if(!val){ out.style.display='block'; out.innerHTML = '<span class="bad">digite algo primeiro.</span>'; return; }
+
+  // força / entropia
+  let pool = 0;
+  if(/[a-z]/.test(val)) pool += 26;
+  if(/[A-Z]/.test(val)) pool += 26;
+  if(/[0-9]/.test(val)) pool += 10;
+  if(/[^a-zA-Z0-9]/.test(val)) pool += 32;
+  const entropy = Math.log2(Math.max(pool,1)) * val.length;
+  let strength, color;
+  if(entropy < 28){strength="muito fraca"; color="bad";}
+  else if(entropy < 45){strength="fraca"; color="warn";}
+  else if(entropy < 65){strength="razoável"; color="warn";}
+  else if(entropy < 90){strength="forte"; color="good";}
+  else {strength="muito forte"; color="good";}
+
+  const guesses = Math.pow(2, entropy) / 2;
+  const perSecond = 1e10; // estimativa: cluster de GPUs offline
+  const seconds = guesses / perSecond;
+  const timeStr = seconds < 1 ? "instantâneo" :
+    seconds < 60 ? seconds.toFixed(1)+" segundos" :
+    seconds < 3600 ? (seconds/60).toFixed(1)+" minutos" :
+    seconds < 86400 ? (seconds/3600).toFixed(1)+" horas" :
+    seconds < 31536000 ? (seconds/86400).toFixed(1)+" dias" :
+    (seconds/31536000).toExponential(1)+" anos";
+
+  const md5v = md5(val);
+  const sha1v = await sha('SHA-1', val);
+  const sha256v = await sha('SHA-256', val);
+  const sha512v = await sha('SHA-512', val);
+
+  out.style.display='block';
+  out.innerHTML = `
+    <span class="k">força:</span> <span class="${color}">${strength}</span> (~${entropy.toFixed(1)} bits de entropia)
+    <div class="meter"><i style="width:${Math.min(entropy,100)}%; background:${color==='bad'?'#ff4d4d':color==='warn'?'#ffb020':'#39ff88'}"></i></div>
+    <span class="k">tempo estimado de brute-force offline:</span> <span class="v">${timeStr}</span>
+    <div style="margin-top:14px; border-top:1px dashed var(--line); padding-top:10px;">
+      <div class="hashline"><span class="algo">MD5</span><span class="val">${md5v}</span></div>
+      <div class="hashline"><span class="algo">SHA-1</span><span class="val">${sha1v}</span></div>
+      <div class="hashline"><span class="algo">SHA-256</span><span class="val">${sha256v}</span></div>
+      <div class="hashline"><span class="algo">SHA-512</span><span class="val">${sha512v}</span></div>
+    </div>`;
+});
+
+/* ===================== PANEL 2: ENCODE / DECODE ===================== */
+const morseMap = {A:'.-',B:'-...',C:'-.-.',D:'-..',E:'.',F:'..-.',G:'--.',H:'....',I:'..',J:'.---',K:'-.-',L:'.-..',M:'--',N:'-.',O:'---',P:'.--.',Q:'--.-',R:'.-.',S:'...',T:'
